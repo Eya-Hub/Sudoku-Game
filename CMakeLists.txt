@@ -26,6 +26,8 @@ add_executable(sudoku_console
     src/console_main.c
     src/sudoku.c
     src/game.c
+    src/linked_list.c
+    src/file_manager.c
 )
 
 target_include_directories(sudoku_console PRIVATE include)

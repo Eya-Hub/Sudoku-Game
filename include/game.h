@@ -5,6 +5,7 @@
 
 /* Lifecycle */
 void game_init(Game *game);
+void game_cleanup(Game *game);
 void game_update(Game *game, float delta_time);
 void game_set_state(Game *game, GameState new_state);
 
@@ -13,7 +14,12 @@ void game_start_new(Game *game, Difficulty difficulty);
 bool game_select_cell(Game *game, int row, int col);
 bool game_place_number(Game *game, int value);
 bool game_erase_cell(Game *game);
+bool game_undo_move(Game *game);
 void game_restart(Game *game);
+
+/* Persistence actions */
+bool game_save(Game *game);
+bool game_load(Game *game);
 
 /* Inspection & helpers */
 bool game_get_cell(const Game *game, int row, int col, Cell *out_cell);

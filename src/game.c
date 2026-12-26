@@ -2,6 +2,8 @@
 
 #include <stdio.h>
 
+#include "file_manager.h"
+#include "linked_list.h"
 #include "sudoku.h"
 
 /* Returns true if (row, col) is inside the 9x9 grid. */
@@ -18,18 +20,28 @@ void game_init(Game *game) {
     game->state = STATE_MAIN_MENU;
     game->difficulty = DIFF_EASY;
     sudoku_clear(&game->grid);
+    history_init(&game->history);
 
     game->selected_row = 0;
     game->selected_col = 0;
 
     game->elapsed_time = 0.0f;
     game->mistakes = 0;
-    game->has_saved_game = false;
+    game->has_saved_game = file_save_exists(SAVE_FILE_PATH);
     game->should_exit = false;
 
     game->status_msg[0] = '\0';
     game->status_is_error = false;
     game->status_timer = 0.0f;
+}
+
+/* Releases dynamically allocated resources (undo linked list). */
+void game_cleanup(Game *game) {
+    if (game == NULL) {
+        return;
+    }
+
+    history_clear(&game->history);
 }
 
 /* Updates elapsed play time and status message countdown. */
@@ -69,6 +81,7 @@ void game_start_new(Game *game, Difficulty difficulty) {
 
     game->difficulty = difficulty;
     sudoku_generate(&game->grid, difficulty);
+    history_clear(&game->history);
 
     game->selected_row = 0;
     game->selected_col = 0;
@@ -120,7 +133,9 @@ bool game_place_number(Game *game, int value) {
         return false;
     }
 
+    int prev_value = game->grid.current[row][col];
     game->grid.current[row][col] = value;
+    bool recorded = history_push(&game->history, row, col, prev_value, value);
     sudoku_update_conflicts(&game->grid);
 
     if (game->grid.conflicts[row][col]) {
@@ -129,6 +144,8 @@ bool game_place_number(Game *game, int value) {
     } else if (sudoku_is_complete(&game->grid)) {
         game_set_state(game, STATE_VICTORY);
         game_set_status(game, "Puzzle solved! Congratulations!", false, 5.0f);
+    } else if (!recorded) {
+        game_set_status(game, "Number placed (warning: undo history allocation failed).", true, 3.0f);
     } else {
         game_set_status(game, "Number placed.", false, 1.5f);
     }
@@ -161,9 +178,50 @@ bool game_erase_cell(Game *game) {
         return false;
     }
 
+    int prev_value = game->grid.current[row][col];
     game->grid.current[row][col] = 0;
+    bool recorded = history_push(&game->history, row, col, prev_value, 0);
     sudoku_update_conflicts(&game->grid);
-    game_set_status(game, "Cell erased.", false, 1.5f);
+
+    if (!recorded) {
+        game_set_status(game, "Cell erased (warning: undo history allocation failed).", true, 3.0f);
+    } else {
+        game_set_status(game, "Cell erased.", false, 1.5f);
+    }
+    return true;
+}
+
+/*
+ * Undoes the most recent player move by popping the head node of the
+ * undo linked list and restoring its previous value on the board.
+ */
+bool game_undo_move(Game *game) {
+    if (game == NULL || game->state != STATE_PLAYING) {
+        return false;
+    }
+
+    MoveData last_move;
+    if (!history_pop(&game->history, &last_move)) {
+        game_set_status(game, "Nothing to undo.", false, 2.0f);
+        return false;
+    }
+
+    if (is_valid_coord(last_move.row, last_move.col)) {
+        game->grid.current[last_move.row][last_move.col] = last_move.prev_value;
+        game->selected_row = last_move.row;
+        game->selected_col = last_move.col;
+    }
+
+    sudoku_update_conflicts(&game->grid);
+
+    char msg[STATUS_MSG_LEN];
+    snprintf(msg, sizeof(msg),
+             "Undid move at (%d,%d): %d -> %d",
+             last_move.row + 1,
+             last_move.col + 1,
+             last_move.new_value,
+             last_move.prev_value);
+    game_set_status(game, msg, false, 2.5f);
     return true;
 }
 
@@ -174,10 +232,46 @@ void game_restart(Game *game) {
     }
 
     sudoku_reset_to_initial(&game->grid);
+    history_clear(&game->history);
     game->elapsed_time = 0.0f;
     game->mistakes = 0;
     game_set_state(game, STATE_PLAYING);
     game_set_status(game, "Puzzle restarted.", false, 2.5f);
+}
+
+/* Saves the active game state to SAVE_FILE_PATH. */
+bool game_save(Game *game) {
+    if (game == NULL) {
+        return false;
+    }
+
+    if (file_save_game(SAVE_FILE_PATH, game)) {
+        game->has_saved_game = true;
+        game_set_status(game, "Game saved successfully.", false, 2.5f);
+        return true;
+    }
+
+    game_set_status(game, "Failed to save game (check 'saves' folder).", true, 3.5f);
+    return false;
+}
+
+/* Loads a previously saved game from SAVE_FILE_PATH. */
+bool game_load(Game *game) {
+    if (game == NULL) {
+        return false;
+    }
+
+    if (file_load_game(SAVE_FILE_PATH, game)) {
+        game->selected_row = 0;
+        game->selected_col = 0;
+        game_set_state(game, STATE_PLAYING);
+        game_set_status(game, "Saved game loaded.", false, 2.5f);
+        return true;
+    }
+
+    game->has_saved_game = file_save_exists(SAVE_FILE_PATH);
+    game_set_status(game, "Save file is missing or corrupted.", true, 3.5f);
+    return false;
 }
 
 /*

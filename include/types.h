@@ -49,6 +49,26 @@ typedef struct {
     bool conflicts[GRID_SIZE][GRID_SIZE];   /* Rule-violation flags for each cell */
 } SudokuGrid;
 
+/* Plain payload describing a single editable player move */
+typedef struct {
+    int row;
+    int col;
+    int prev_value;
+    int new_value;
+} MoveData;
+
+/* Self-referential node of the singly linked list (undo stack) */
+typedef struct MoveNode {
+    MoveData data;
+    struct MoveNode *next;
+} MoveNode;
+
+/* Singly linked list wrapper acting as a LIFO undo stack */
+typedef struct {
+    MoveNode *head;     /* Points to the most recent move (NULL when empty) */
+    int count;          /* Number of nodes currently allocated on the heap */
+} MoveHistory;
+
 /*
  * Root game context structure.
  * Passed by pointer (Game * / const Game *) across modules so functions
@@ -58,6 +78,7 @@ typedef struct {
     GameState state;
     Difficulty difficulty;
     SudokuGrid grid;
+    MoveHistory history;
 
     /* Currently focused cell (0..8) */
     int selected_row;

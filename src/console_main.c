@@ -1,7 +1,7 @@
 /*
- * Phase 3 Interactive Console Verification
- * Exercises Game, GameState, Cell, SudokuGrid, modular functions,
- * and passing structs by pointer before adding Linked Lists (Phase 4).
+ * Phase 5 Interactive Console Verification
+ * Adds plain-text Save / Load persistence (fopen/fprintf/fgets/fscanf/fclose)
+ * with corruption detection on top of Phases 2-4.
  */
 
 #include <stdio.h>
@@ -9,6 +9,7 @@
 #include <time.h>
 
 #include "game.h"
+#include "linked_list.h"
 #include "sudoku.h"
 
 #define INPUT_BUF_SIZE 64
@@ -51,11 +52,13 @@ static void print_game_board(const Game *game) {
     }
 
     printf("Legend: * = given (locked), ! = conflict\n");
-    printf("State: %s | Difficulty: %s | Empty: %d | Mistakes: %d\n",
+    printf("State: %s | Difficulty: %s | Empty: %d | Mistakes: %d | Undo: %d | Saved: %s\n",
            game_state_name(game->state),
            sudoku_difficulty_name(game->difficulty),
            sudoku_count_empty(&game->grid),
-           game->mistakes);
+           game->mistakes,
+           game->history.count,
+           game->has_saved_game ? "Yes" : "No");
 
     if (game->status_msg[0] != '\0') {
         printf("Status: [%s] %s\n",
@@ -68,7 +71,11 @@ static void print_commands(void) {
     printf("\nCommands (row & col are 1..9):\n");
     printf("  p <r> <c> <v>   Place digit v (1..9) at (row r, col c)\n");
     printf("  e <r> <c>       Erase digit at (row r, col c)\n");
+    printf("  u               Undo last move (pops linked list head)\n");
+    printf("  l               Print undo linked list chain (head -> NULL)\n");
     printf("  i <r> <c>       Inspect cell details (Cell struct)\n");
+    printf("  s               Save current game to saves/savegame.txt\n");
+    printf("  o               Open/load saved game from saves/savegame.txt\n");
     printf("  r               Restart current puzzle\n");
     printf("  n <1|2|3>       New game (1=Easy, 2=Medium, 3=Hard)\n");
     printf("  h               Show this command list\n");
@@ -108,7 +115,7 @@ int main(void) {
     Game game;
     game_init(&game);
 
-    printf("=== Sudoku Phase 3 Interactive Console ===\n");
+    printf("=== Sudoku Phase 5 Interactive Console (Save/Load + Undo) ===\n");
     prompt_difficulty(&game);
     print_commands();
 
@@ -155,6 +162,10 @@ int main(void) {
             } else {
                 game_set_status(&game, "Usage: e <row> <col>", true, 2.5f);
             }
+        } else if (cmd == 'u' || cmd == 'U') {
+            game_undo_move(&game);
+        } else if (cmd == 'l' || cmd == 'L') {
+            history_print(&game.history);
         } else if (cmd == 'i' || cmd == 'I') {
             if (sscanf(line, " %*c %d %d", &r, &c) == 2) {
                 Cell cell;
@@ -172,6 +183,10 @@ int main(void) {
             } else {
                 game_set_status(&game, "Usage: i <row> <col>", true, 2.5f);
             }
+        } else if (cmd == 's' || cmd == 'S') {
+            game_save(&game);
+        } else if (cmd == 'o' || cmd == 'O') {
+            game_load(&game);
         } else if (cmd == 'r' || cmd == 'R') {
             game_restart(&game);
         } else if (cmd == 'n' || cmd == 'N') {
@@ -185,5 +200,7 @@ int main(void) {
         }
     }
 
+    /* Free all remaining linked list nodes before exiting */
+    game_cleanup(&game);
     return 0;
 }
