@@ -13,6 +13,18 @@
 #define MEDIUM_CLUES 32
 #define HARD_CLUES 25
 
+/* Buffer size for temporary HUD / console status messages */
+#define STATUS_MSG_LEN 128
+
+/* High-level application screens */
+typedef enum {
+    STATE_MAIN_MENU = 0,
+    STATE_DIFFICULTY = 1,
+    STATE_PLAYING = 2,
+    STATE_PAUSED = 3,
+    STATE_VICTORY = 4
+} GameState;
+
 /* Difficulty levels available in the game */
 typedef enum {
     DIFF_EASY = 0,
@@ -36,5 +48,31 @@ typedef struct {
     int solution[GRID_SIZE][GRID_SIZE];     /* Valid complete solution */
     bool conflicts[GRID_SIZE][GRID_SIZE];   /* Rule-violation flags for each cell */
 } SudokuGrid;
+
+/*
+ * Root game context structure.
+ * Passed by pointer (Game * / const Game *) across modules so functions
+ * share and update the single source of truth without copying large arrays.
+ */
+typedef struct {
+    GameState state;
+    Difficulty difficulty;
+    SudokuGrid grid;
+
+    /* Currently focused cell (0..8) */
+    int selected_row;
+    int selected_col;
+
+    /* Session statistics & control flags */
+    float elapsed_time;
+    int mistakes;
+    bool has_saved_game;
+    bool should_exit;
+
+    /* Short-lived feedback message for player actions */
+    char status_msg[STATUS_MSG_LEN];
+    bool status_is_error;
+    float status_timer;
+} Game;
 
 #endif /* TYPES_H */

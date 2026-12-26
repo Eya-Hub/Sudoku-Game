@@ -1,101 +1,189 @@
 /*
- * Phase 2 Console Verification Harness
- * Tests pure standard-C Sudoku generation, difficulty clue counts,
- * rule validation, conflict detection, and reset without Raylib.
+ * Phase 3 Interactive Console Verification
+ * Exercises Game, GameState, Cell, SudokuGrid, modular functions,
+ * and passing structs by pointer before adding Linked Lists (Phase 4).
  */
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
 
+#include "game.h"
 #include "sudoku.h"
 
-static void run_difficulty_test(Difficulty difficulty) {
-    SudokuGrid grid;
-    sudoku_generate(&grid, difficulty);
+#define INPUT_BUF_SIZE 64
 
-    int empty = sudoku_count_empty(&grid);
-    int clues = TOTAL_CELLS - empty;
-    int expected_clues = TOTAL_CELLS - sudoku_get_cells_to_remove(difficulty);
+/* Prints the 9x9 board with 1-based row/column coordinates and markers. */
+static void print_game_board(const Game *game) {
+    printf("\n    1  2  3   4  5  6   7  8  9\n");
+    printf("  +---------+---------+---------+\n");
 
-    printf("\n=== %s Puzzle (clues: %d, expected: %d, empty: %d) ===\n",
-           sudoku_difficulty_name(difficulty), clues, expected_clues, empty);
-    sudoku_print_board(grid.current, grid.conflicts);
-
-    /* Verify solution board has zero empty cells and zero duplicates */
-    SudokuGrid solution_check = grid;
     for (int r = 0; r < GRID_SIZE; r++) {
+        printf("%d |", r + 1);
         for (int c = 0; c < GRID_SIZE; c++) {
-            solution_check.current[r][c] = grid.solution[r][c];
-        }
-    }
-    sudoku_update_conflicts(&solution_check);
-    printf("Solution valid & complete? %s\n",
-           sudoku_is_complete(&solution_check) ? "PASS" : "FAIL");
-    printf("Unsolved puzzle complete?  %s (expected: NO)\n",
-           sudoku_is_complete(&grid) ? "FAIL (YES)" : "PASS (NO)");
-}
+            Cell cell;
+            if (!game_get_cell(game, r, c, &cell)) {
+                continue;
+            }
 
-static void run_conflict_and_reset_test(void) {
-    SudokuGrid grid;
-    sudoku_generate(&grid, DIFF_EASY);
+            char suffix = ' ';
+            if (cell.has_conflict) {
+                suffix = '!';
+            } else if (cell.is_given) {
+                suffix = '*';
+            }
 
-    /* Pick the first empty cell and deliberately copy another value from the same row */
-    int target_row = -1;
-    int target_col = -1;
-    int duplicate_val = 0;
+            if (cell.value == 0) {
+                printf(" . ");
+            } else {
+                printf(" %d%c", cell.value, suffix);
+            }
 
-    for (int r = 0; r < GRID_SIZE && target_row == -1; r++) {
-        for (int c = 0; c < GRID_SIZE; c++) {
-            if (!sudoku_is_given(&grid, r, c)) {
-                /* Find a non-zero digit already in the same row */
-                for (int k = 0; k < GRID_SIZE; k++) {
-                    if (grid.current[r][k] != 0) {
-                        target_row = r;
-                        target_col = c;
-                        duplicate_val = grid.current[r][k];
-                        break;
-                    }
-                }
-                if (target_row != -1) {
-                    break;
-                }
+            if ((c + 1) % SUBGRID_SIZE == 0) {
+                printf("|");
             }
         }
+        printf("\n");
+
+        if ((r + 1) % SUBGRID_SIZE == 0) {
+            printf("  +---------+---------+---------+\n");
+        }
     }
 
-    printf("\n=== Conflict Detection & Reset Test ===\n");
-    if (target_row != -1) {
-        printf("Inserting duplicate %d at (row=%d, col=%d)...\n",
-               duplicate_val, target_row, target_col);
-        grid.current[target_row][target_col] = duplicate_val;
-        sudoku_update_conflicts(&grid);
+    printf("Legend: * = given (locked), ! = conflict\n");
+    printf("State: %s | Difficulty: %s | Empty: %d | Mistakes: %d\n",
+           game_state_name(game->state),
+           sudoku_difficulty_name(game->difficulty),
+           sudoku_count_empty(&game->grid),
+           game->mistakes);
 
-        printf("Conflict flagged on inserted cell? %s\n",
-               grid.conflicts[target_row][target_col] ? "PASS" : "FAIL");
-        sudoku_print_board(grid.current, grid.conflicts);
-
-        /* Test reset restores clean initial board */
-        sudoku_reset_to_initial(&grid);
-        printf("After reset -> cell value is %d (expected: 0), conflict: %s\n",
-               grid.current[target_row][target_col],
-               grid.conflicts[target_row][target_col] ? "FAIL (true)" : "PASS (false)");
-    } else {
-        printf("SKIP: Could not find an empty cell with a row peer.\n");
+    if (game->status_msg[0] != '\0') {
+        printf("Status: [%s] %s\n",
+               game->status_is_error ? "ERROR" : "OK",
+               game->status_msg);
     }
+}
+
+static void print_commands(void) {
+    printf("\nCommands (row & col are 1..9):\n");
+    printf("  p <r> <c> <v>   Place digit v (1..9) at (row r, col c)\n");
+    printf("  e <r> <c>       Erase digit at (row r, col c)\n");
+    printf("  i <r> <c>       Inspect cell details (Cell struct)\n");
+    printf("  r               Restart current puzzle\n");
+    printf("  n <1|2|3>       New game (1=Easy, 2=Medium, 3=Hard)\n");
+    printf("  h               Show this command list\n");
+    printf("  q               Quit\n");
+}
+
+static Difficulty parse_difficulty(int choice) {
+    switch (choice) {
+        case 2:
+            return DIFF_MEDIUM;
+        case 3:
+            return DIFF_HARD;
+        default:
+            return DIFF_EASY;
+    }
+}
+
+static void prompt_difficulty(Game *game) {
+    char buffer[INPUT_BUF_SIZE];
+    int choice = 1;
+
+    game_set_state(game, STATE_DIFFICULTY);
+    printf("Select difficulty (1=Easy, 2=Medium, 3=Hard) [default 1]: ");
+    if (fgets(buffer, sizeof(buffer), stdin) != NULL) {
+        int parsed = 0;
+        if (sscanf(buffer, "%d", &parsed) == 1 && parsed >= 1 && parsed <= 3) {
+            choice = parsed;
+        }
+    }
+
+    game_start_new(game, parse_difficulty(choice));
 }
 
 int main(void) {
-    /* Seed random number generator once at program startup */
     srand((unsigned int)time(NULL));
 
-    printf("=== Sudoku Phase 2 Logic Verification ===\n");
+    Game game;
+    game_init(&game);
 
-    run_difficulty_test(DIFF_EASY);
-    run_difficulty_test(DIFF_MEDIUM);
-    run_difficulty_test(DIFF_HARD);
-    run_conflict_and_reset_test();
+    printf("=== Sudoku Phase 3 Interactive Console ===\n");
+    prompt_difficulty(&game);
+    print_commands();
 
-    printf("\nPhase 2 tests finished.\n");
+    char line[INPUT_BUF_SIZE];
+    while (!game.should_exit) {
+        print_game_board(&game);
+        printf("\n> ");
+
+        if (fgets(line, sizeof(line), stdin) == NULL) {
+            break;
+        }
+
+        char cmd = '\0';
+        if (sscanf(line, " %c", &cmd) != 1) {
+            continue;
+        }
+
+        int r = 0;
+        int c = 0;
+        int v = 0;
+
+        if (cmd == 'q' || cmd == 'Q') {
+            game.should_exit = true;
+            printf("Exiting console game.\n");
+        } else if (cmd == 'h' || cmd == 'H') {
+            print_commands();
+        } else if (cmd == 'p' || cmd == 'P') {
+            if (sscanf(line, " %*c %d %d %d", &r, &c, &v) == 3) {
+                if (game_select_cell(&game, r - 1, c - 1)) {
+                    game_place_number(&game, v);
+                } else {
+                    game_set_status(&game, "Row and col must be between 1 and 9.", true, 2.5f);
+                }
+            } else {
+                game_set_status(&game, "Usage: p <row> <col> <value>", true, 2.5f);
+            }
+        } else if (cmd == 'e' || cmd == 'E') {
+            if (sscanf(line, " %*c %d %d", &r, &c) == 2) {
+                if (game_select_cell(&game, r - 1, c - 1)) {
+                    game_erase_cell(&game);
+                } else {
+                    game_set_status(&game, "Row and col must be between 1 and 9.", true, 2.5f);
+                }
+            } else {
+                game_set_status(&game, "Usage: e <row> <col>", true, 2.5f);
+            }
+        } else if (cmd == 'i' || cmd == 'I') {
+            if (sscanf(line, " %*c %d %d", &r, &c) == 2) {
+                Cell cell;
+                if (game_get_cell(&game, r - 1, c - 1, &cell)) {
+                    char msg[STATUS_MSG_LEN];
+                    snprintf(msg, sizeof(msg),
+                             "Cell(%d,%d) val=%d given=%s conflict=%s",
+                             cell.row + 1, cell.col + 1, cell.value,
+                             cell.is_given ? "true" : "false",
+                             cell.has_conflict ? "true" : "false");
+                    game_set_status(&game, msg, false, 3.0f);
+                } else {
+                    game_set_status(&game, "Row and col must be between 1 and 9.", true, 2.5f);
+                }
+            } else {
+                game_set_status(&game, "Usage: i <row> <col>", true, 2.5f);
+            }
+        } else if (cmd == 'r' || cmd == 'R') {
+            game_restart(&game);
+        } else if (cmd == 'n' || cmd == 'N') {
+            if (sscanf(line, " %*c %d", &v) == 1 && v >= 1 && v <= 3) {
+                game_start_new(&game, parse_difficulty(v));
+            } else {
+                prompt_difficulty(&game);
+            }
+        } else {
+            game_set_status(&game, "Unknown command. Type 'h' for help.", true, 2.5f);
+        }
+    }
+
     return 0;
 }

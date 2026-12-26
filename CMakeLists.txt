@@ -25,6 +25,7 @@ target_link_libraries(sudoku PRIVATE raylib)
 add_executable(sudoku_console
     src/console_main.c
     src/sudoku.c
+    src/game.c
 )
 
 target_include_directories(sudoku_console PRIVATE include)
