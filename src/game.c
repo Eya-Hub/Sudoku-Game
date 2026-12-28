@@ -4,6 +4,7 @@
 
 #include "file_manager.h"
 #include "linked_list.h"
+#include "menu.h"
 #include "sudoku.h"
 
 /* Returns true if (row, col) is inside the 9x9 grid. */
@@ -21,6 +22,7 @@ void game_init(Game *game) {
     game->difficulty = DIFF_EASY;
     sudoku_clear(&game->grid);
     history_init(&game->history);
+    menu_init(&game->menu);
 
     game->selected_row = 0;
     game->selected_col = 0;

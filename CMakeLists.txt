@@ -13,9 +13,16 @@ endif()
 # Locate Raylib installed via MSYS2 UCRT64
 find_package(raylib REQUIRED)
 
-# Phase 1 / GUI target (Raylib)
+# Phase 7+ complete GUI target (Raylib)
 add_executable(sudoku
     src/main.c
+    src/sudoku.c
+    src/linked_list.c
+    src/file_manager.c
+    src/game.c
+    src/menu.c
+    src/input.c
+    src/rendering.c
 )
 
 target_include_directories(sudoku PRIVATE include)
@@ -28,6 +35,7 @@ add_executable(sudoku_console
     src/game.c
     src/linked_list.c
     src/file_manager.c
+    src/menu.c
 )
 
 target_include_directories(sudoku_console PRIVATE include)

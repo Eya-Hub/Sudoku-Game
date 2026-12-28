@@ -1,28 +1,32 @@
 /*
- * Phase 1 Verification: Minimal Raylib Test Window
- * Verifies that C11, CMake, Ninja, GCC (MSYS2 UCRT64), and Raylib
- * compile, link, and run cleanly on Windows 11.
+ * Sudoku Game (C11 + Raylib)
+ * Minimal entry point: initializes subsystems, runs the main loop,
+ * and cleans up heap memory (linked list) and window resources on exit.
  */
 
+#include <stdlib.h>
+#include <time.h>
+
+#include "game.h"
+#include "input.h"
+#include "rendering.h"
 #include "raylib.h"
 
 int main(void) {
-    const int screenWidth = 800;
-    const int screenHeight = 450;
+    srand((unsigned int)time(NULL));
 
-    InitWindow(screenWidth, screenHeight, "Sudoku - Environment Test");
-    SetTargetFPS(60);
+    Game game;
+    game_init(&game);
 
-    while (!WindowShouldClose()) {
-        BeginDrawing();
-        ClearBackground(RAYWHITE);
+    render_init_window(WINDOW_WIDTH, WINDOW_HEIGHT, "Sudoku - C & Raylib");
 
-        DrawText("Raylib + CMake + MSYS2 Setup Works!", 150, 180, 26, DARKGREEN);
-        DrawText("Press ESC or close this window to exit.", 185, 230, 20, DARKGRAY);
-
-        EndDrawing();
+    while (!WindowShouldClose() && !game.should_exit) {
+        input_process(&game);
+        game_update(&game, GetFrameTime());
+        render_frame(&game);
     }
 
-    CloseWindow();
+    render_close_window();
+    game_cleanup(&game);
     return 0;
 }

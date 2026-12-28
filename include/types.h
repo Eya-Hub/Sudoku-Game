@@ -16,6 +16,21 @@
 /* Buffer size for temporary HUD / console status messages */
 #define STATUS_MSG_LEN 128
 
+/* Shared GUI layout constants (used by menu, rendering, and input modules) */
+#define WINDOW_WIDTH 900
+#define WINDOW_HEIGHT 700
+#define CELL_SIZE 60
+#define BOARD_SIZE (GRID_SIZE * CELL_SIZE)
+#define BOARD_X 50
+#define BOARD_Y 90
+
+/* Button counts per screen */
+#define MAIN_MENU_BUTTON_COUNT 3
+#define DIFF_MENU_BUTTON_COUNT 4
+#define HUD_BUTTON_COUNT 4
+#define PAUSE_BUTTON_COUNT 4
+#define VICTORY_BUTTON_COUNT 3
+
 /* High-level application screens */
 typedef enum {
     STATE_MAIN_MENU = 0,
@@ -24,6 +39,23 @@ typedef enum {
     STATE_PAUSED = 3,
     STATE_VICTORY = 4
 } GameState;
+
+/* Logical actions triggered by clickable UI buttons */
+typedef enum {
+    ACTION_NONE = 0,
+    ACTION_OPEN_DIFFICULTY,
+    ACTION_CONTINUE_GAME,
+    ACTION_START_EASY,
+    ACTION_START_MEDIUM,
+    ACTION_START_HARD,
+    ACTION_BACK_TO_MENU,
+    ACTION_UNDO,
+    ACTION_SAVE,
+    ACTION_RESTART,
+    ACTION_OPEN_PAUSE,
+    ACTION_RESUME,
+    ACTION_EXIT
+} MenuAction;
 
 /* Difficulty levels available in the game */
 typedef enum {
@@ -69,6 +101,26 @@ typedef struct {
     int count;          /* Number of nodes currently allocated on the heap */
 } MoveHistory;
 
+/* Reusable clickable UI button descriptor (no Raylib dependency) */
+typedef struct {
+    float x;
+    float y;
+    float width;
+    float height;
+    const char *label;
+    MenuAction action;
+} Button;
+
+/* Holds button layouts and hover tracking for all screens */
+typedef struct {
+    Button main_buttons[MAIN_MENU_BUTTON_COUNT];
+    Button diff_buttons[DIFF_MENU_BUTTON_COUNT];
+    Button hud_buttons[HUD_BUTTON_COUNT];
+    Button pause_buttons[PAUSE_BUTTON_COUNT];
+    Button victory_buttons[VICTORY_BUTTON_COUNT];
+    int hovered_index;  /* Index in active screen's button array, or -1 */
+} MenuState;
+
 /*
  * Root game context structure.
  * Passed by pointer (Game * / const Game *) across modules so functions
@@ -79,6 +131,7 @@ typedef struct {
     Difficulty difficulty;
     SudokuGrid grid;
     MoveHistory history;
+    MenuState menu;
 
     /* Currently focused cell (0..8) */
     int selected_row;
