@@ -13,6 +13,9 @@
 #define MEDIUM_CLUES 32
 #define HARD_CLUES 25
 
+/* Gameplay rule limits */
+#define MAX_MISTAKES 3
+
 /* Buffer size for temporary HUD / console status messages */
 #define STATUS_MSG_LEN 128
 
@@ -30,6 +33,7 @@
 #define HUD_BUTTON_COUNT 4
 #define PAUSE_BUTTON_COUNT 4
 #define VICTORY_BUTTON_COUNT 3
+#define GAME_OVER_BUTTON_COUNT 3
 
 /* High-level application screens */
 typedef enum {
@@ -37,7 +41,8 @@ typedef enum {
     STATE_DIFFICULTY = 1,
     STATE_PLAYING = 2,
     STATE_PAUSED = 3,
-    STATE_VICTORY = 4
+    STATE_VICTORY = 4,
+    STATE_GAME_OVER = 5
 } GameState;
 
 /* Logical actions triggered by clickable UI buttons */
@@ -118,6 +123,7 @@ typedef struct {
     Button hud_buttons[HUD_BUTTON_COUNT];
     Button pause_buttons[PAUSE_BUTTON_COUNT];
     Button victory_buttons[VICTORY_BUTTON_COUNT];
+    Button game_over_buttons[GAME_OVER_BUTTON_COUNT];
     int hovered_index;  /* Index in active screen's button array, or -1 */
 } MenuState;
 

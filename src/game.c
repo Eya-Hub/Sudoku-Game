@@ -142,7 +142,12 @@ bool game_place_number(Game *game, int value) {
 
     if (game->grid.conflicts[row][col]) {
         game->mistakes++;
-        game_set_status(game, "Conflict! Duplicate in row, column, or 3x3 box.", true, 3.0f);
+        if (game->mistakes > MAX_MISTAKES) {
+            game_set_state(game, STATE_GAME_OVER);
+            game_set_status(game, "More than 3 mistakes! Game over.", true, 5.0f);
+        } else {
+            game_set_status(game, "Conflict! Duplicate in row, column, or 3x3 box.", true, 3.0f);
+        }
     } else if (sudoku_is_complete(&game->grid)) {
         game_set_state(game, STATE_VICTORY);
         game_set_status(game, "Puzzle solved! Congratulations!", false, 5.0f);
@@ -317,6 +322,8 @@ const char *game_state_name(GameState state) {
             return "PAUSED";
         case STATE_VICTORY:
             return "VICTORY";
+        case STATE_GAME_OVER:
+            return "GAME_OVER";
         default:
             return "UNKNOWN";
     }

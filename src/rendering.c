@@ -227,7 +227,7 @@ void render_hud(const Game *game) {
     snprintf(empty_buf, sizeof(empty_buf), "Empty: %d", sudoku_count_empty(&game->grid));
 
     char mistake_buf[32];
-    snprintf(mistake_buf, sizeof(mistake_buf), "Mistakes: %d", game->mistakes);
+    snprintf(mistake_buf, sizeof(mistake_buf), "Mistakes: %d / %d", game->mistakes, MAX_MISTAKES);
 
     char undo_buf[32];
     snprintf(undo_buf, sizeof(undo_buf), "Undo steps: %d", game->history.count);
@@ -320,6 +320,38 @@ void render_victory_screen(const Game *game) {
     }
 }
 
+/* Renders the Game Over modal when the player exceeds MAX_MISTAKES. */
+void render_game_over_screen(const Game *game) {
+    render_gameplay(game);
+    DrawRectangle(0, 0, WINDOW_WIDTH, WINDOW_HEIGHT, COL_OVERLAY);
+
+    Rectangle modal = {250.0f, 120.0f, 400.0f, 430.0f};
+    DrawRectangleRounded(modal, 0.08f, 10, COL_SURFACE);
+    DrawRectangleRoundedLinesEx(modal, 0.08f, 10, 2.5f, COL_CONFLICT_TXT);
+
+    draw_centered_text("GAME OVER", WINDOW_WIDTH / 2, 155, 38, COL_CONFLICT_TXT);
+    draw_centered_text("You made more than 3 mistakes.", WINDOW_WIDTH / 2, 205, 19, COL_TEXT_MUTED);
+
+    char time_buf[16];
+    format_time(game->elapsed_time, time_buf, sizeof(time_buf));
+
+    char summary[64];
+    snprintf(summary, sizeof(summary), "Difficulty: %s", sudoku_difficulty_name(game->difficulty));
+    draw_centered_text(summary, WINDOW_WIDTH / 2, 245, 20, COL_TEXT_DARK);
+
+    snprintf(summary, sizeof(summary), "Time: %s", time_buf);
+    draw_centered_text(summary, WINDOW_WIDTH / 2, 275, 20, COL_PLAYER);
+
+    snprintf(summary, sizeof(summary), "Mistakes: %d (limit: %d)", game->mistakes, MAX_MISTAKES);
+    draw_centered_text(summary, WINDOW_WIDTH / 2, 305, 20, COL_CONFLICT_TXT);
+
+    for (int i = 0; i < GAME_OVER_BUTTON_COUNT; i++) {
+        const Button *btn = &game->menu.game_over_buttons[i];
+        bool hovered = (game->menu.hovered_index == i);
+        render_button(btn, hovered, false);
+    }
+}
+
 /* Main per-frame dispatcher called from the game loop. */
 void render_frame(const Game *game) {
     if (game == NULL) {
@@ -344,6 +376,9 @@ void render_frame(const Game *game) {
             break;
         case STATE_VICTORY:
             render_victory_screen(game);
+            break;
+        case STATE_GAME_OVER:
+            render_game_over_screen(game);
             break;
         default:
             break;

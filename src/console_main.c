@@ -52,11 +52,12 @@ static void print_game_board(const Game *game) {
     }
 
     printf("Legend: * = given (locked), ! = conflict\n");
-    printf("State: %s | Difficulty: %s | Empty: %d | Mistakes: %d | Undo: %d | Saved: %s\n",
+    printf("State: %s | Difficulty: %s | Empty: %d | Mistakes: %d/%d | Undo: %d | Saved: %s\n",
            game_state_name(game->state),
            sudoku_difficulty_name(game->difficulty),
            sudoku_count_empty(&game->grid),
            game->mistakes,
+           MAX_MISTAKES,
            game->history.count,
            game->has_saved_game ? "Yes" : "No");
 

@@ -18,6 +18,7 @@ void render_grid(const Game *game);
 void render_hud(const Game *game);
 void render_pause_overlay(const Game *game);
 void render_victory_screen(const Game *game);
+void render_game_over_screen(const Game *game);
 
 /* Reusable UI button helper */
 void render_button(const Button *button, bool hovered, bool disabled);

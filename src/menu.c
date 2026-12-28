@@ -56,6 +56,11 @@ void menu_init(MenuState *menu) {
     menu->victory_buttons[0] = (Button){320.0f, 345.0f, 260.0f, 50.0f, "New Game", ACTION_OPEN_DIFFICULTY};
     menu->victory_buttons[1] = (Button){320.0f, 409.0f, 260.0f, 50.0f, "Main Menu", ACTION_BACK_TO_MENU};
     menu->victory_buttons[2] = (Button){320.0f, 473.0f, 260.0f, 50.0f, "Exit", ACTION_EXIT};
+
+    /* Game Over screen buttons */
+    menu->game_over_buttons[0] = (Button){320.0f, 345.0f, 260.0f, 50.0f, "Restart Puzzle", ACTION_RESTART};
+    menu->game_over_buttons[1] = (Button){320.0f, 409.0f, 260.0f, 50.0f, "New Game", ACTION_OPEN_DIFFICULTY};
+    menu->game_over_buttons[2] = (Button){320.0f, 473.0f, 260.0f, 50.0f, "Main Menu", ACTION_BACK_TO_MENU};
 }
 
 /* Returns the button array and count belonging to the specified screen. */
@@ -80,6 +85,9 @@ const Button *menu_get_active_buttons(const MenuState *menu, GameState state, in
         case STATE_VICTORY:
             *out_count = VICTORY_BUTTON_COUNT;
             return menu->victory_buttons;
+        case STATE_GAME_OVER:
+            *out_count = GAME_OVER_BUTTON_COUNT;
+            return menu->game_over_buttons;
         default:
             *out_count = 0;
             return NULL;
