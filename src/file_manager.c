@@ -126,6 +126,28 @@ bool file_save_game(const char *filepath, const Game *game) {
     ok = ok && (fprintf(fp, "SOLUTION\n") >= 0);
     ok = ok && file_write_grid(fp, game->grid.solution);
 
+    /* Save active pencil notes as "NOTES <count>" followed by "r c d" lines */
+    int note_count = 0;
+    for (int r = 0; r < GRID_SIZE; r++) {
+        for (int c = 0; c < GRID_SIZE; c++) {
+            for (int d = 0; d < GRID_SIZE; d++) {
+                if (game->grid.notes[r][c][d]) {
+                    note_count++;
+                }
+            }
+        }
+    }
+    ok = ok && (fprintf(fp, "NOTES %d\n", note_count) >= 0);
+    for (int r = 0; r < GRID_SIZE && ok; r++) {
+        for (int c = 0; c < GRID_SIZE && ok; c++) {
+            for (int d = 0; d < GRID_SIZE && ok; d++) {
+                if (game->grid.notes[r][c][d]) {
+                    ok = ok && (fprintf(fp, "%d %d %d\n", r, c, d + 1) >= 0);
+                }
+            }
+        }
+    }
+
     if (fclose(fp) != 0) {
         ok = false;
     }
@@ -159,9 +181,13 @@ bool file_load_game(const char *filepath, Game *game) {
     bool ok = false;
 
     do {
-        /* 1. Validate format signature */
-        if (!read_trimmed_line(fp, line, sizeof(line)) ||
-            strcmp(line, SAVE_FORMAT_HEADER) != 0) {
+        /* 1. Validate format signature (supports both V1 and V2 saves) */
+        if (!read_trimmed_line(fp, line, sizeof(line))) {
+            break;
+        }
+        bool is_v2 = (strcmp(line, SAVE_FORMAT_HEADER) == 0);
+        bool is_v1 = (strcmp(line, SAVE_FORMAT_HEADER_V1) == 0);
+        if (!is_v1 && !is_v2) {
             break;
         }
 
@@ -230,6 +256,37 @@ bool file_load_game(const char *filepath, Game *game) {
         }
         if (!sudoku_is_complete(&solution_check)) {
             break;
+        }
+
+        /* 6. Read optional V2 pencil notes section */
+        if (is_v2) {
+            int note_count = -1;
+            if (!read_trimmed_line(fp, line, sizeof(line)) ||
+                sscanf(line, "NOTES %d %c", &note_count, &extra) != 1 ||
+                note_count < 0 || note_count > TOTAL_CELLS * GRID_SIZE) {
+                break;
+            }
+
+            bool notes_ok = true;
+            for (int i = 0; i < note_count; i++) {
+                int nr = -1;
+                int nc = -1;
+                int nd = -1;
+                if (!read_trimmed_line(fp, line, sizeof(line)) ||
+                    sscanf(line, "%d %d %d %c", &nr, &nc, &nd, &extra) != 3 ||
+                    nr < 0 || nr >= GRID_SIZE ||
+                    nc < 0 || nc >= GRID_SIZE ||
+                    nd < 1 || nd > GRID_SIZE) {
+                    notes_ok = false;
+                    break;
+                }
+                if (temp_grid.current[nr][nc] == 0) {
+                    temp_grid.notes[nr][nc][nd - 1] = true;
+                }
+            }
+            if (!notes_ok) {
+                break;
+            }
         }
 
         ok = true;

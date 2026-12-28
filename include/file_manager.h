@@ -5,7 +5,8 @@
 
 /* Default relative save file path (inside project's saves/ directory) */
 #define SAVE_FILE_PATH "saves/savegame.txt"
-#define SAVE_FORMAT_HEADER "SUDOKU_SAVE_V1"
+#define SAVE_FORMAT_HEADER "SUDOKU_SAVE_V2"
+#define SAVE_FORMAT_HEADER_V1 "SUDOKU_SAVE_V1"
 
 /* Persistence API */
 bool file_save_exists(const char *filepath);

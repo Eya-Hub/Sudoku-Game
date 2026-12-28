@@ -28,6 +28,10 @@ void menu_init(MenuState *menu) {
     }
 
     menu->hovered_index = -1;
+    menu->music_hovered = false;
+
+    /* Always-visible top-right Music toggle button */
+    menu->music_button = (Button){730.0f, 22.0f, 125.0f, 38.0f, "Music: ON", ACTION_TOGGLE_MUSIC};
 
     /* Main Menu buttons (centered in 900x700 window) */
     menu->main_buttons[0] = (Button){310.0f, 290.0f, 280.0f, 56.0f, "New Game", ACTION_OPEN_DIFFICULTY};
@@ -41,10 +45,11 @@ void menu_init(MenuState *menu) {
     menu->diff_buttons[3] = (Button){350.0f, 470.0f, 200.0f, 48.0f, "Back", ACTION_BACK_TO_MENU};
 
     /* Gameplay side HUD panel buttons */
-    menu->hud_buttons[0] = (Button){635.0f, 320.0f, 205.0f, 46.0f, "Undo", ACTION_UNDO};
-    menu->hud_buttons[1] = (Button){635.0f, 380.0f, 205.0f, 46.0f, "Save", ACTION_SAVE};
-    menu->hud_buttons[2] = (Button){635.0f, 440.0f, 205.0f, 46.0f, "Restart", ACTION_RESTART};
-    menu->hud_buttons[3] = (Button){635.0f, 500.0f, 205.0f, 46.0f, "Menu", ACTION_OPEN_PAUSE};
+    menu->hud_buttons[0] = (Button){635.0f, 304.0f, 205.0f, 42.0f, "Notes: OFF", ACTION_TOGGLE_NOTES};
+    menu->hud_buttons[1] = (Button){635.0f, 356.0f, 205.0f, 42.0f, "Undo", ACTION_UNDO};
+    menu->hud_buttons[2] = (Button){635.0f, 408.0f, 205.0f, 42.0f, "Save", ACTION_SAVE};
+    menu->hud_buttons[3] = (Button){635.0f, 460.0f, 205.0f, 42.0f, "Restart", ACTION_RESTART};
+    menu->hud_buttons[4] = (Button){635.0f, 512.0f, 205.0f, 42.0f, "Menu", ACTION_OPEN_PAUSE};
 
     /* Pause overlay buttons */
     menu->pause_buttons[0] = (Button){325.0f, 240.0f, 250.0f, 50.0f, "Resume", ACTION_RESUME};
@@ -103,6 +108,11 @@ void menu_update_hover(MenuState *menu, GameState state, int mouse_x, int mouse_
     int count = 0;
     const Button *buttons = menu_get_active_buttons(menu, state, &count);
     menu->hovered_index = -1;
+    menu->music_hovered = point_in_button(&menu->music_button, mouse_x, mouse_y);
+
+    if (menu->music_hovered) {
+        return;
+    }
 
     if (buttons == NULL) {
         return;
@@ -125,6 +135,11 @@ MenuAction menu_get_clicked_action(const MenuState *menu,
                                    bool can_undo) {
     if (menu == NULL) {
         return ACTION_NONE;
+    }
+
+    /* Check global Music ON/OFF button first on every screen */
+    if (point_in_button(&menu->music_button, mouse_x, mouse_y)) {
+        return ACTION_TOGGLE_MUSIC;
     }
 
     int count = 0;

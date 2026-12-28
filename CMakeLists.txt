@@ -23,6 +23,7 @@ add_executable(sudoku
     src/menu.c
     src/input.c
     src/rendering.c
+    src/audio.c
 )
 
 target_include_directories(sudoku PRIVATE include)

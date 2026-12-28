@@ -30,7 +30,7 @@
 /* Button counts per screen */
 #define MAIN_MENU_BUTTON_COUNT 3
 #define DIFF_MENU_BUTTON_COUNT 4
-#define HUD_BUTTON_COUNT 4
+#define HUD_BUTTON_COUNT 5
 #define PAUSE_BUTTON_COUNT 4
 #define VICTORY_BUTTON_COUNT 3
 #define GAME_OVER_BUTTON_COUNT 3
@@ -54,11 +54,13 @@ typedef enum {
     ACTION_START_MEDIUM,
     ACTION_START_HARD,
     ACTION_BACK_TO_MENU,
+    ACTION_TOGGLE_NOTES,
     ACTION_UNDO,
     ACTION_SAVE,
     ACTION_RESTART,
     ACTION_OPEN_PAUSE,
     ACTION_RESUME,
+    ACTION_TOGGLE_MUSIC,
     ACTION_EXIT
 } MenuAction;
 
@@ -78,12 +80,13 @@ typedef struct {
     bool has_conflict;  /* true if value duplicates row, col, or 3x3 box */
 } Cell;
 
-/* Stores the complete Sudoku puzzle state using 2D arrays */
+/* Stores the complete Sudoku puzzle state using multidimensional arrays */
 typedef struct {
-    int initial[GRID_SIZE][GRID_SIZE];      /* Locked starting clues (0 = empty) */
-    int current[GRID_SIZE][GRID_SIZE];      /* Live board shown to the player */
-    int solution[GRID_SIZE][GRID_SIZE];     /* Valid complete solution */
-    bool conflicts[GRID_SIZE][GRID_SIZE];   /* Rule-violation flags for each cell */
+    int initial[GRID_SIZE][GRID_SIZE];                  /* Locked starting clues (0 = empty) */
+    int current[GRID_SIZE][GRID_SIZE];                  /* Live board shown to the player */
+    int solution[GRID_SIZE][GRID_SIZE];                 /* Valid complete solution */
+    bool conflicts[GRID_SIZE][GRID_SIZE];               /* Rule-violation flags for each cell */
+    bool notes[GRID_SIZE][GRID_SIZE][GRID_SIZE];        /* Candidate pencil marks [r][c][digit-1] */
 } SudokuGrid;
 
 /* Plain payload describing a single editable player move */
@@ -124,7 +127,9 @@ typedef struct {
     Button pause_buttons[PAUSE_BUTTON_COUNT];
     Button victory_buttons[VICTORY_BUTTON_COUNT];
     Button game_over_buttons[GAME_OVER_BUTTON_COUNT];
-    int hovered_index;  /* Index in active screen's button array, or -1 */
+    Button music_button; /* Always-accessible top-right Music ON/OFF toggle */
+    int hovered_index;   /* Index in active screen's button array, or -1 */
+    bool music_hovered;  /* true when mouse hovers over music_button */
 } MenuState;
 
 /*
@@ -146,6 +151,8 @@ typedef struct {
     /* Session statistics & control flags */
     float elapsed_time;
     int mistakes;
+    bool notes_mode;    /* true = keyboard 1-9 toggles pencil marks instead of placing */
+    bool music_enabled; /* true = calm background music plays */
     bool has_saved_game;
     bool should_exit;
 

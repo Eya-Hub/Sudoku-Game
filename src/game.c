@@ -29,6 +29,8 @@ void game_init(Game *game) {
 
     game->elapsed_time = 0.0f;
     game->mistakes = 0;
+    game->notes_mode = false;
+    game->music_enabled = true;
     game->has_saved_game = file_save_exists(SAVE_FILE_PATH);
     game->should_exit = false;
 
@@ -89,6 +91,7 @@ void game_start_new(Game *game, Difficulty difficulty) {
     game->selected_col = 0;
     game->elapsed_time = 0.0f;
     game->mistakes = 0;
+    game->notes_mode = false;
 
     game_set_state(game, STATE_PLAYING);
     game_set_status(game, "New puzzle started.", false, 2.5f);
@@ -137,6 +140,7 @@ bool game_place_number(Game *game, int value) {
 
     int prev_value = game->grid.current[row][col];
     game->grid.current[row][col] = value;
+    sudoku_clear_cell_notes(&game->grid, row, col);
     bool recorded = history_push(&game->history, row, col, prev_value, value);
     sudoku_update_conflicts(&game->grid);
 
@@ -148,13 +152,18 @@ bool game_place_number(Game *game, int value) {
         } else {
             game_set_status(game, "Conflict! Duplicate in row, column, or 3x3 box.", true, 3.0f);
         }
-    } else if (sudoku_is_complete(&game->grid)) {
-        game_set_state(game, STATE_VICTORY);
-        game_set_status(game, "Puzzle solved! Congratulations!", false, 5.0f);
-    } else if (!recorded) {
-        game_set_status(game, "Number placed (warning: undo history allocation failed).", true, 3.0f);
     } else {
-        game_set_status(game, "Number placed.", false, 1.5f);
+        /* Clear this digit from pencil notes in the same row, column, and 3x3 box */
+        sudoku_remove_note_from_peers(&game->grid, row, col, value);
+
+        if (sudoku_is_complete(&game->grid)) {
+            game_set_state(game, STATE_VICTORY);
+            game_set_status(game, "Puzzle solved! Congratulations!", false, 5.0f);
+        } else if (!recorded) {
+            game_set_status(game, "Number placed (warning: undo history allocation failed).", true, 3.0f);
+        } else {
+            game_set_status(game, "Number placed.", false, 1.5f);
+        }
     }
 
     return true;
@@ -181,6 +190,19 @@ bool game_erase_cell(Game *game) {
     }
 
     if (game->grid.current[row][col] == 0) {
+        /* If the cell is empty, erase any pencil notes inside it */
+        bool had_notes = false;
+        for (int d = 0; d < GRID_SIZE; d++) {
+            if (game->grid.notes[row][col][d]) {
+                had_notes = true;
+                break;
+            }
+        }
+        if (had_notes) {
+            sudoku_clear_cell_notes(&game->grid, row, col);
+            game_set_status(game, "Notes cleared.", false, 1.5f);
+            return true;
+        }
         game_set_status(game, "Cell is already empty.", false, 1.5f);
         return false;
     }
@@ -242,8 +264,70 @@ void game_restart(Game *game) {
     history_clear(&game->history);
     game->elapsed_time = 0.0f;
     game->mistakes = 0;
+    game->notes_mode = false;
     game_set_state(game, STATE_PLAYING);
     game_set_status(game, "Puzzle restarted.", false, 2.5f);
+}
+
+/* Toggles pencil / notes mode on or off. */
+void game_toggle_notes_mode(Game *game) {
+    if (game == NULL) {
+        return;
+    }
+
+    game->notes_mode = !game->notes_mode;
+    if (game->notes_mode) {
+        game_set_status(game, "Notes mode ON: press 1-9 to test candidates.", false, 2.5f);
+    } else {
+        game_set_status(game, "Notes mode OFF: press 1-9 to place digits.", false, 2.0f);
+    }
+}
+
+/*
+ * Toggles a candidate pencil digit (1..9) inside the currently selected empty cell.
+ * Does not trigger mistake penalties or undo history entries.
+ */
+bool game_toggle_note(Game *game, int value) {
+    if (game == NULL || game->state != STATE_PLAYING) {
+        return false;
+    }
+
+    if (value < 1 || value > GRID_SIZE) {
+        return false;
+    }
+
+    int row = game->selected_row;
+    int col = game->selected_col;
+    if (!is_valid_coord(row, col)) {
+        return false;
+    }
+
+    if (sudoku_is_given(&game->grid, row, col)) {
+        game_set_status(game, "Cannot add notes to a given cell.", true, 2.0f);
+        return false;
+    }
+
+    if (game->grid.current[row][col] != 0) {
+        game_set_status(game, "Erase the placed digit before adding notes.", true, 2.5f);
+        return false;
+    }
+
+    int idx = value - 1;
+    game->grid.notes[row][col][idx] = !game->grid.notes[row][col][idx];
+    return true;
+}
+
+/* Toggles calm background music on or off. */
+void game_toggle_music(Game *game) {
+    if (game == NULL) {
+        return;
+    }
+
+    game->music_enabled = !game->music_enabled;
+    game_set_status(game,
+                    game->music_enabled ? "Music turned ON." : "Music turned OFF.",
+                    false,
+                    1.5f);
 }
 
 /* Saves the active game state to SAVE_FILE_PATH. */
@@ -271,6 +355,7 @@ bool game_load(Game *game) {
     if (file_load_game(SAVE_FILE_PATH, game)) {
         game->selected_row = 0;
         game->selected_col = 0;
+        game->notes_mode = false;
         game_set_state(game, STATE_PLAYING);
         game_set_status(game, "Saved game loaded.", false, 2.5f);
         return true;

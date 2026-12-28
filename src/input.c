@@ -50,6 +50,9 @@ static void dispatch_action(Game *game, MenuAction action) {
             game->status_timer = 0.0f;
             game_set_state(game, STATE_MAIN_MENU);
             break;
+        case ACTION_TOGGLE_NOTES:
+            game_toggle_notes_mode(game);
+            break;
         case ACTION_UNDO:
             game_undo_move(game);
             break;
@@ -64,6 +67,9 @@ static void dispatch_action(Game *game, MenuAction action) {
             break;
         case ACTION_RESUME:
             game_set_state(game, STATE_PLAYING);
+            break;
+        case ACTION_TOGGLE_MUSIC:
+            game_toggle_music(game);
             break;
         case ACTION_EXIT:
             game->should_exit = true;
@@ -148,10 +154,14 @@ void input_handle_gameplay(Game *game) {
         }
     }
 
-    /* 2. Keyboard: strictly used for entering or erasing numbers in the grid */
+    /* 2. Keyboard: enter/erase numbers (or toggle pencil notes in Notes mode) */
     int digit = read_digit_key();
     if (digit != 0) {
-        game_place_number(game, digit);
+        if (game->notes_mode) {
+            game_toggle_note(game, digit);
+        } else {
+            game_place_number(game, digit);
+        }
     } else if (is_erase_key_pressed()) {
         game_erase_cell(game);
     }

@@ -10,6 +10,10 @@ bool sudoku_fill_solved(int board[GRID_SIZE][GRID_SIZE]);
 void sudoku_remove_cells(int board[GRID_SIZE][GRID_SIZE], int cells_to_remove);
 void sudoku_reset_to_initial(SudokuGrid *grid);
 
+/* Pencil note helpers */
+void sudoku_clear_cell_notes(SudokuGrid *grid, int row, int col);
+void sudoku_remove_note_from_peers(SudokuGrid *grid, int row, int col, int value);
+
 /* Validation & inspection */
 bool sudoku_is_valid_placement(const int board[GRID_SIZE][GRID_SIZE], int row, int col, int value);
 void sudoku_update_conflicts(SudokuGrid *grid);

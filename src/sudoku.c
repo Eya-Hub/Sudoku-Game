@@ -52,7 +52,7 @@ static bool cell_has_duplicate(const int board[GRID_SIZE][GRID_SIZE], int row, i
     return false;
 }
 
-/* Resets all grid arrays and conflict flags to zero/false. */
+/* Resets all grid arrays, conflict flags, and pencil notes to zero/false. */
 void sudoku_clear(SudokuGrid *grid) {
     if (grid == NULL) {
         return;
@@ -64,6 +64,9 @@ void sudoku_clear(SudokuGrid *grid) {
             grid->current[r][c] = 0;
             grid->solution[r][c] = 0;
             grid->conflicts[r][c] = false;
+            for (int d = 0; d < GRID_SIZE; d++) {
+                grid->notes[r][c][d] = false;
+            }
         }
     }
 }
@@ -188,7 +191,7 @@ void sudoku_generate(SudokuGrid *grid, Difficulty difficulty) {
     sudoku_reset_to_initial(grid);
 }
 
-/* Restores current[] from initial[] and clears all conflict flags. */
+/* Restores current[] from initial[] and clears all conflict flags and notes. */
 void sudoku_reset_to_initial(SudokuGrid *grid) {
     if (grid == NULL) {
         return;
@@ -198,6 +201,42 @@ void sudoku_reset_to_initial(SudokuGrid *grid) {
         for (int c = 0; c < GRID_SIZE; c++) {
             grid->current[r][c] = grid->initial[r][c];
             grid->conflicts[r][c] = false;
+            for (int d = 0; d < GRID_SIZE; d++) {
+                grid->notes[r][c][d] = false;
+            }
+        }
+    }
+}
+
+/* Clears all pencil notes inside a single cell. */
+void sudoku_clear_cell_notes(SudokuGrid *grid, int row, int col) {
+    if (grid == NULL || !is_in_bounds(row, col)) {
+        return;
+    }
+
+    for (int d = 0; d < GRID_SIZE; d++) {
+        grid->notes[row][col][d] = false;
+    }
+}
+
+/* Removes a placed digit's pencil mark from its row, column, and 3x3 subgrid. */
+void sudoku_remove_note_from_peers(SudokuGrid *grid, int row, int col, int value) {
+    if (grid == NULL || !is_in_bounds(row, col) || value < 1 || value > GRID_SIZE) {
+        return;
+    }
+
+    int idx = value - 1;
+
+    for (int i = 0; i < GRID_SIZE; i++) {
+        grid->notes[row][i][idx] = false;
+        grid->notes[i][col][idx] = false;
+    }
+
+    int box_start_row = (row / SUBGRID_SIZE) * SUBGRID_SIZE;
+    int box_start_col = (col / SUBGRID_SIZE) * SUBGRID_SIZE;
+    for (int r = box_start_row; r < box_start_row + SUBGRID_SIZE; r++) {
+        for (int c = box_start_col; c < box_start_col + SUBGRID_SIZE; c++) {
+            grid->notes[r][c][idx] = false;
         }
     }
 }

@@ -17,6 +17,13 @@ bool game_erase_cell(Game *game);
 bool game_undo_move(Game *game);
 void game_restart(Game *game);
 
+/* Pencil / Notes mode actions */
+void game_toggle_notes_mode(Game *game);
+bool game_toggle_note(Game *game, int value);
+
+/* Audio setting toggle */
+void game_toggle_music(Game *game);
+
 /* Persistence actions */
 bool game_save(Game *game);
 bool game_load(Game *game);

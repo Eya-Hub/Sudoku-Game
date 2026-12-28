@@ -24,6 +24,9 @@ static const Color COL_SAME_NUM_BG  = {212, 228, 252, 255};
 static const Color COL_BTN_DEFAULT  = {37, 99, 235, 255};
 static const Color COL_BTN_HOVER    = {29, 78, 216, 255};
 static const Color COL_BTN_DISABLED = {203, 213, 225, 255};
+static const Color COL_NOTES_ACTIVE = {13, 148, 136, 255};
+static const Color COL_NOTES_HOVER  = {15, 118, 110, 255};
+static const Color COL_NOTE_TEXT    = {71, 85, 105, 255};
 static const Color COL_OVERLAY      = {15, 23, 42, 165};
 static const Color COL_SUCCESS      = {22, 163, 74, 255};
 
@@ -179,6 +182,27 @@ void render_grid(const Game *game) {
                          y + (CELL_SIZE - font_size) / 2 + 1,
                          font_size,
                          text_col);
+            } else {
+                /* Render pencil notes in a neat 3x3 mini-grid inside empty cells */
+                int sub_size = CELL_SIZE / SUBGRID_SIZE;
+                for (int d = 0; d < GRID_SIZE; d++) {
+                    if (!game->grid.notes[r][c][d]) {
+                        continue;
+                    }
+                    int nr = d / SUBGRID_SIZE;
+                    int nc = d % SUBGRID_SIZE;
+                    char note_str[2] = {(char)('1' + d), '\0'};
+                    int nf = 13;
+                    int nw = MeasureText(note_str, nf);
+                    Color note_col = (sel_val != 0 && (d + 1) == sel_val)
+                                     ? COL_PLAYER
+                                     : COL_NOTE_TEXT;
+                    DrawText(note_str,
+                             x + nc * sub_size + (sub_size - nw) / 2,
+                             y + nr * sub_size + (sub_size - nf) / 2,
+                             nf,
+                             note_col);
+                }
             }
         }
     }
@@ -216,7 +240,7 @@ void render_grid(const Game *game) {
 
 /* Renders the right-hand HUD stats card and action buttons. */
 void render_hud(const Game *game) {
-    Rectangle card = {620.0f, 90.0f, 235.0f, 210.0f};
+    Rectangle card = {620.0f, 90.0f, 235.0f, 196.0f};
     DrawRectangleRounded(card, 0.08f, 8, COL_SURFACE);
     DrawRectangleRoundedLinesEx(card, 0.08f, 8, 1.5f, COL_LINE_THIN);
 
@@ -235,11 +259,11 @@ void render_hud(const Game *game) {
     char diff_buf[32];
     snprintf(diff_buf, sizeof(diff_buf), "Level: %s", sudoku_difficulty_name(game->difficulty));
 
-    DrawText(diff_buf, 640, 112, 22, COL_LINE_BOLD);
-    DrawText(TextFormat("Time: %s", time_buf), 640, 152, 20, COL_PLAYER);
-    DrawText(empty_buf, 640, 188, 19, COL_TEXT_DARK);
-    DrawText(mistake_buf, 640, 220, 19, (game->mistakes > 0) ? COL_CONFLICT_TXT : COL_TEXT_DARK);
-    DrawText(undo_buf, 640, 252, 19, COL_TEXT_MUTED);
+    DrawText(diff_buf, 640, 108, 22, COL_LINE_BOLD);
+    DrawText(TextFormat("Time: %s", time_buf), 640, 144, 20, COL_PLAYER);
+    DrawText(empty_buf, 640, 178, 19, COL_TEXT_DARK);
+    DrawText(mistake_buf, 640, 210, 19, (game->mistakes > 0) ? COL_CONFLICT_TXT : COL_TEXT_DARK);
+    DrawText(undo_buf, 640, 242, 19, COL_TEXT_MUTED);
 
     /* Action buttons */
     bool can_undo = !history_is_empty(&game->history);
@@ -247,12 +271,27 @@ void render_hud(const Game *game) {
         const Button *btn = &game->menu.hud_buttons[i];
         bool disabled = (btn->action == ACTION_UNDO && !can_undo);
         bool hovered = (game->menu.hovered_index == i && !disabled && game->state == STATE_PLAYING);
-        render_button(btn, hovered, disabled);
+
+        if (btn->action == ACTION_TOGGLE_NOTES && game->notes_mode) {
+            /* Highlight Notes button in teal while active */
+            Rectangle rect = {btn->x, btn->y, btn->width, btn->height};
+            DrawRectangleRounded(rect, 0.2f, 8, hovered ? COL_NOTES_HOVER : COL_NOTES_ACTIVE);
+            DrawRectangleRoundedLinesEx(rect, 0.2f, 8, hovered ? 2.0f : 1.5f, COL_LINE_BOLD);
+
+            const char *active_label = "Notes: ON";
+            int font_size = 20;
+            int text_w = MeasureText(active_label, font_size);
+            int text_x = (int)(btn->x + (btn->width - (float)text_w) / 2.0f);
+            int text_y = (int)(btn->y + (btn->height - (float)font_size) / 2.0f);
+            DrawText(active_label, text_x, text_y, font_size, WHITE);
+        } else {
+            render_button(btn, hovered, disabled);
+        }
     }
 
     /* Compact control legend under HUD buttons */
-    DrawText("Click cell / buttons", 635, 568, 15, COL_TEXT_MUTED);
-    DrawText("Keys: 1-9 Fill | Del Erase", 635, 592, 15, COL_TEXT_MUTED);
+    DrawText("Click cell / buttons", 635, 574, 15, COL_TEXT_MUTED);
+    DrawText("Keys: 1-9 Fill | Del Erase", 635, 598, 15, COL_TEXT_MUTED);
 }
 
 /* Renders the complete Gameplay screen (header + board + HUD + status bar). */
@@ -352,6 +391,28 @@ void render_game_over_screen(const Game *game) {
     }
 }
 
+/* Renders the always-available top-right Music ON/OFF toggle button. */
+static void render_music_toggle(const Game *game) {
+    const Button *btn = &game->menu.music_button;
+    Rectangle rect = {btn->x, btn->y, btn->width, btn->height};
+    Color bg = game->music_enabled
+               ? (game->menu.music_hovered ? COL_NOTES_HOVER : COL_NOTES_ACTIVE)
+               : (game->menu.music_hovered ? (Color){148, 163, 184, 255} : COL_BTN_DISABLED);
+    Color fg = game->music_enabled ? WHITE : COL_LINE_BOLD;
+    const char *label = game->music_enabled ? "Music: ON" : "Music: OFF";
+
+    DrawRectangleRounded(rect, 0.35f, 8, bg);
+    DrawRectangleRoundedLinesEx(rect, 0.35f, 8, game->menu.music_hovered ? 2.0f : 1.0f, COL_LINE_BOLD);
+
+    int font_size = 16;
+    int tw = MeasureText(label, font_size);
+    DrawText(label,
+             (int)(btn->x + (btn->width - (float)tw) / 2.0f),
+             (int)(btn->y + (btn->height - (float)font_size) / 2.0f),
+             font_size,
+             fg);
+}
+
 /* Main per-frame dispatcher called from the game loop. */
 void render_frame(const Game *game) {
     if (game == NULL) {
@@ -383,6 +444,9 @@ void render_frame(const Game *game) {
         default:
             break;
     }
+
+    /* Draw Music ON/OFF button on top of every screen so it's always clickable */
+    render_music_toggle(game);
 
     EndDrawing();
 }
