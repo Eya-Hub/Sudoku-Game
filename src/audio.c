@@ -7,9 +7,7 @@
 
 /* Optional custom music paths (if present, played instead of built-in synth) */
 static const char *CUSTOM_MUSIC_PATHS[] = {
-    "assets/calm_music.ogg",
     "assets/calm_music.mp3",
-    "assets/calm_music.wav"
 };
 
 #define CUSTOM_MUSIC_COUNT 3
